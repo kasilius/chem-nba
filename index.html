@@ -1,0 +1,1154 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>رادار التقييم اللحظي</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.0/dist/confetti.browser.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@200;300;400;500;700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+<script>
+tailwind.config={theme:{extend:{colors:{bg:'#0C1222',surface:'#15202E',surfaceLight:'#1C2B3D',accent:'#FF6B2C',teal:'#00D4AA',gold:'#FFB800',rose:'#FF4081',txt:'#E2E8F0',muted:'#64748B',border:'#1E3048'},fontFamily:{sans:['Tajawal','sans-serif']}}}}
+</script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Tajawal',sans-serif;background:#0C1222;color:#E2E8F0;min-height:100vh;overflow-x:hidden}
+.view{display:none;min-height:100vh;padding-bottom:80px}
+.view.active{display:block}
+::-webkit-scrollbar{width:6px}
+::-webkit-scrollbar-track{background:#0C1222}
+::-webkit-scrollbar-thumb{background:#1E3048;border-radius:3px}
+
+/* رادار الصفحة الرئيسية */
+.radar-container{position:relative;width:320px;height:320px;margin:0 auto}
+.radar-ring{position:absolute;border:1px solid rgba(255,107,44,0.15);border-radius:50%;top:50%;left:50%;transform:translate(-50%,-50%)}
+.radar-sweep{position:absolute;width:100%;height:100%;border-radius:50%;animation:sweep 3s linear infinite}
+.radar-sweep::before{content:'';position:absolute;top:50%;left:50%;width:50%;height:2px;transform-origin:left center;background:linear-gradient(90deg,rgba(255,107,44,0.8),transparent);filter:blur(1px)}
+.radar-sweep::after{content:'';position:absolute;top:50%;left:50%;width:50%;height:40%;transform-origin:left center;background:linear-gradient(90deg,rgba(255,107,44,0.12),transparent);border-radius:0 100% 100% 0;filter:blur(8px)}
+@keyframes sweep{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
+.radar-dot{position:absolute;width:6px;height:6px;background:#FF6B2C;border-radius:50%;box-shadow:0 0 8px #FF6B2C;animation:dotPulse 2s ease-in-out infinite}
+@keyframes dotPulse{0%,100%{opacity:.3;transform:scale(.8)}50%{opacity:1;transform:scale(1.2)}}
+
+/* إطار المسح */
+.scan-frame{position:absolute;top:50%;left:50%;transform:translate(-50%,-55%);width:220px;height:220px;pointer-events:none}
+.scan-corner{position:absolute;width:28px;height:28px;border-color:#FF6B2C;border-style:solid;border-width:0}
+.scan-corner.tl{top:0;right:0;border-top-width:3px;border-right-width:3px;border-radius:0 10px 0 0}
+.scan-corner.tr{top:0;left:0;border-top-width:3px;border-left-width:3px;border-radius:10px 0 0 0}
+.scan-corner.bl{bottom:0;right:0;border-bottom-width:3px;border-right-width:3px;border-radius:0 0 0 10px}
+.scan-corner.br{bottom:0;left:0;border-bottom-width:3px;border-left-width:3px;border-radius:0 0 10px 0}
+.scan-line{position:absolute;right:8%;left:8%;height:2px;background:linear-gradient(90deg,transparent,#FF6B2C,transparent);animation:scanMove 2.5s ease-in-out infinite;box-shadow:0 0 12px rgba(255,107,44,0.5)}
+@keyframes scanMove{0%,100%{top:15%}50%{top:85%}}
+
+/* إشعار Toast */
+.toast{animation:toastIn .4s ease-out forwards;backdrop-filter:blur(12px)}
+.toast.out{animation:toastOut .3s ease-in forwards}
+@keyframes toastIn{from{opacity:0;transform:translateX(100px)}to{opacity:1;transform:translateX(0)}}
+@keyframes toastOut{to{opacity:0;transform:translateX(100px)}}
+
+/* نبض المسح الناجح */
+.scan-flash{animation:flashPulse .5s ease-out}
+@keyframes flashPulse{0%{box-shadow:0 0 0 0 rgba(255,107,44,0.6)}100%{box-shadow:0 0 0 40px rgba(255,107,44,0)}}
+
+/* بطاقة الطالب */
+.student-card{background:#fff;border-radius:8px;aspect-ratio:1;display:flex;flex-direction:column;align-items:center;justify-content:center;position:relative;overflow:hidden;transition:transform .2s}
+.student-card:hover{transform:scale(1.03)}
+.card-label{font-weight:800;position:absolute;display:flex;align-items:center;gap:2px}
+.card-label.label-a{top:6px;left:50%;transform:translateX(-50%);color:#D4520A;font-size:clamp(14px,4vw,20px)}
+.card-label.label-c{bottom:6px;left:50%;transform:translateX(-50%);color:#C99200;font-size:clamp(14px,4vw,20px)}
+.card-label.label-b{right:6px;top:50%;transform:translateY(-50%);color:#00A888;font-size:clamp(14px,4vw,20px);writing-mode:vertical-rl}
+.card-label.label-d{left:6px;top:50%;transform:translateY(-50%);color:#D4336A;font-size:clamp(14px,4vw,20px);writing-mode:vertical-rl}
+
+/* طباعة */
+#print-area{display:none}
+@media print{
+body *{visibility:hidden}
+#print-area,#print-area *{visibility:visible}
+#print-area{display:grid!important;grid-template-columns:repeat(3,1fr);gap:4mm;padding:8mm;position:fixed;top:0;left:0;right:0;bottom:0}
+.print-card{border:1px dashed #ccc;padding:3mm;page-break-inside:avoid;text-align:center}
+.print-card canvas{width:100%!important;height:auto!important}
+}
+
+/* تأثيرات */
+.glow-accent{box-shadow:0 0 20px rgba(255,107,44,0.2)}
+.glow-teal{box-shadow:0 0 20px rgba(0,212,170,0.2)}
+.float{animation:float 6s ease-in-out infinite}
+@keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-10px)}}
+
+/* شريط التنقل */
+.nav-btn{transition:all .3s}
+.nav-btn.active{color:#FF6B2C}
+.nav-btn.active .nav-icon{background:rgba(255,107,44,0.15);transform:scale(1.1)}
+
+/* مودال */
+.modal-overlay{backdrop-filter:blur(6px);animation:fadeIn .3s}
+.modal-content{animation:modalIn .4s ease-out}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+@keyframes modalIn{from{opacity:0;transform:scale(.9) translateY(20px)}to{opacity:1;transform:scale(1) translateY(0)}}
+
+/* خلفية متحركة */
+.bg-grid{background-image:radial-gradient(circle at 1px 1px,rgba(255,107,44,0.04) 1px,transparent 0);background-size:40px 40px}
+</style>
+</head>
+<body class="bg-grid">
+
+<!-- ====== شريط التنقل السفلي ====== -->
+<nav class="fixed bottom-0 left-0 right-0 z-50 bg-surface/90 backdrop-blur-lg border-t border-border">
+<div class="max-w-lg mx-auto flex items-center justify-around py-2">
+<button class="nav-btn active flex flex-col items-center gap-1 px-4 py-1" data-view="home" onclick="navigate('home')">
+<div class="nav-icon w-10 h-10 rounded-xl flex items-center justify-center transition-all"><i class="fa-solid fa-satellite-dish text-lg"></i></div>
+<span class="text-xs">الرئيسية</span>
+</button>
+<button class="nav-btn flex flex-col items-center gap-1 px-4 py-1 text-muted" data-view="manage" onclick="navigate('manage')">
+<div class="nav-icon w-10 h-10 rounded-xl flex items-center justify-center transition-all"><i class="fa-solid fa-users text-lg"></i></div>
+<span class="text-xs">الطلاب</span>
+</button>
+<button class="nav-btn flex flex-col items-center gap-1 px-4 py-1 text-muted" data-view="scan" onclick="navigate('scan')">
+<div class="nav-icon w-10 h-10 rounded-xl flex items-center justify-center transition-all"><i class="fa-solid fa-qrcode text-lg"></i></div>
+<span class="text-xs">المسح</span>
+</button>
+<button class="nav-btn flex flex-col items-center gap-1 px-4 py-1 text-muted" data-view="results" onclick="navigate('results')">
+<div class="nav-icon w-10 h-10 rounded-xl flex items-center justify-center transition-all"><i class="fa-solid fa-chart-column text-lg"></i></div>
+<span class="text-xs">النتائج</span>
+</button>
+</div>
+</nav>
+
+<!-- ====== الصفحة الرئيسية ====== -->
+<section id="view-home" class="view active flex flex-col items-center justify-center px-4 pt-12 pb-24">
+<div class="radar-container mb-8">
+<div class="radar-ring" style="width:100%;height:100%"></div>
+<div class="radar-ring" style="width:70%;height:70%"></div>
+<div class="radar-ring" style="width:40%;height:40%"></div>
+<div class="radar-sweep"></div>
+<div class="radar-dot" style="top:25%;right:30%"></div>
+<div class="radar-dot" style="top:60%;right:20%;animation-delay:.5s"></div>
+<div class="radar-dot" style="top:35%;right:65%;animation-delay:1s"></div>
+<div class="radar-dot" style="top:70%;right:55%;animation-delay:1.5s"></div>
+<div style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:12px;height:12px;background:#FF6B2C;border-radius:50%;box-shadow:0 0 16px #FF6B2C"></div>
+</div>
+<h1 class="text-4xl md:text-5xl font-black text-center mb-4 leading-tight">
+رادار <span class="text-accent">التقييم</span> اللحظي
+</h1>
+<p class="text-muted text-center max-w-md mb-10 text-lg leading-relaxed">
+حوّل هاتفك إلى ماسح ذكي يجوب الصف لجمع الإجابات وتحليلها فوراً — بدون أجهزة للطلاب
+</p>
+<div class="grid grid-cols-1 sm:grid-cols-3 gap-4 max-w-2xl w-full mb-10">
+<div class="bg-surface/80 border border-border rounded-2xl p-5 text-center">
+<div class="w-12 h-12 rounded-xl bg-accent/10 text-accent flex items-center justify-center mx-auto mb-3"><i class="fa-solid fa-id-card text-xl"></i></div>
+<h3 class="font-bold mb-1">أنشئ البطاقات</h3>
+<p class="text-muted text-sm">أدخل أسماء الطلاب واحصل على بطاقات QR فريدة</p>
+</div>
+<div class="bg-surface/80 border border-border rounded-2xl p-5 text-center">
+<div class="w-12 h-12 rounded-xl bg-teal/10 text-teal flex items-center justify-center mx-auto mb-3"><i class="fa-solid fa-camera text-xl"></i></div>
+<h3 class="font-bold mb-1">امسح الإجابات</h3>
+<p class="text-muted text-sm">تجوّل بالكاميرا واجمع إجابات الطلاب لحظياً</p>
+</div>
+<div class="bg-surface/80 border border-border rounded-2xl p-5 text-center">
+<div class="w-12 h-12 rounded-xl bg-gold/10 text-gold flex items-center justify-center mx-auto mb-3"><i class="fa-solid fa-chart-pie text-xl"></i></div>
+<h3 class="font-bold mb-1">حلّل النتائج</h3>
+<p class="text-muted text-sm">هيستوغرام حي ولوحة متابعة لكل طالب</p>
+</div>
+</div>
+<button onclick="navigate('manage')" class="bg-accent hover:bg-orange-600 text-white font-bold text-lg px-10 py-4 rounded-2xl transition-all hover:scale-105 glow-accent">
+ابدأ الآن <i class="fa-solid fa-arrow-left mr-2"></i>
+</button>
+</section>
+
+<!-- ====== إدارة الطلاب ====== -->
+<section id="view-manage" class="view px-4 pt-6 pb-24">
+<div class="max-w-lg mx-auto">
+<h2 class="text-2xl font-black mb-1">إدارة الطلاب</h2>
+<p class="text-muted mb-6">أضف أسماء الطلاب لتوليد بطاقات التعريف</p>
+
+<!-- إضافة فردي -->
+<div class="flex gap-2 mb-4">
+<input id="studentNameInput" type="text" placeholder="اسم الطالب..." class="flex-1 bg-surface border border-border rounded-xl px-4 py-3 text-txt placeholder-muted focus:outline-none focus:border-accent transition-colors" onkeydown="if(event.key==='Enter')addSingleStudent()">
+<button onclick="addSingleStudent()" class="bg-accent hover:bg-orange-600 text-white px-5 py-3 rounded-xl font-bold transition-all"><i class="fa-solid fa-plus"></i></button>
+</div>
+
+<!-- استيراد جماعي -->
+<div class="bg-surface border border-border rounded-2xl p-4 mb-4">
+<button onclick="toggleBulkImport()" class="flex items-center gap-2 text-muted hover:text-txt transition-colors w-full">
+<i class="fa-solid fa-file-import"></i>
+<span class="font-bold">استيراد قائمة أسماء</span>
+<i class="fa-solid fa-chevron-down text-sm transition-transform" id="bulkArrow"></i>
+</button>
+<div id="bulkArea" class="hidden mt-3">
+<textarea id="bulkInput" rows="4" placeholder="أدخل الأسماء — اسم في كل سطر..." class="w-full bg-bg border border-border rounded-xl px-4 py-3 text-txt placeholder-muted focus:outline-none focus:border-accent transition-colors resize-none mb-2"></textarea>
+<button onclick="importStudents()" class="bg-teal/20 text-teal px-4 py-2 rounded-lg font-bold text-sm hover:bg-teal/30 transition-colors">استيراد الكل</button>
+</div>
+</div>
+
+<!-- بيانات تجريبية -->
+<button onclick="loadDemoData()" class="w-full bg-surface border border-border rounded-xl py-3 text-muted hover:text-txt hover:border-gold/50 transition-all mb-6 font-bold">
+<i class="fa-solid fa-flask ml-2"></i>تحميل بيانات تجريبية (20 طالب)
+</button>
+
+<!-- قائمة الطلاب -->
+<div id="studentList" class="space-y-2 mb-6"></div>
+
+<!-- أزرار الإجراءات -->
+<div class="flex gap-3" id="manageActions" style="display:none">
+<button onclick="navigate('cards')" class="flex-1 bg-accent hover:bg-orange-600 text-white py-3 rounded-xl font-bold transition-all">
+<i class="fa-solid fa-print ml-2"></i>إنشاء البطاقات
+</button>
+<button onclick="navigate('scan')" class="flex-1 bg-teal/20 text-teal py-3 rounded-xl font-bold hover:bg-teal/30 transition-all">
+<i class="fa-solid fa-camera ml-2"></i>بدء المسح
+</button>
+</div>
+</div>
+</section>
+
+<!-- ====== عرض البطاقات ====== -->
+<section id="view-cards" class="view px-4 pt-6 pb-24">
+<div class="max-w-4xl mx-auto">
+<div class="flex items-center justify-between mb-6">
+<div>
+<h2 class="text-2xl font-black">بطاقات الطلاب</h2>
+<p class="text-muted text-sm">اطبعها وقلّمها ووزّعها على الطلاب</p>
+</div>
+<button onclick="navigate('manage')" class="bg-surface border border-border rounded-xl px-4 py-2 text-muted hover:text-txt transition-colors">
+<i class="fa-solid fa-arrow-right ml-1"></i>رجوع
+</button>
+</div>
+<p class="bg-gold/10 text-gold rounded-xl p-3 mb-6 text-sm font-bold">
+<i class="fa-solid fa-lightbulb ml-1"></i>
+كل طالب يرفع بطاقته بحيث يكون حرف الإجابة (A, B, C, D) في الأعلى
+</p>
+<div id="cardsGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4 mb-6"></div>
+<button onclick="printCards()" class="w-full bg-accent hover:bg-orange-600 text-white py-4 rounded-xl font-bold text-lg transition-all">
+<i class="fa-solid fa-print ml-2"></i>طباعة البطاقات
+</button>
+</div>
+<!-- منطقة الطباعة المخفية -->
+<div id="print-area"></div>
+</section>
+
+<!-- ====== المسح ====== -->
+<section id="view-scan" class="view" style="padding-bottom:0">
+<!-- الكاميرا -->
+<div class="relative w-full h-[60vh] bg-black overflow-hidden" id="cameraContainer">
+<video id="cameraVideo" autoplay playsinline class="w-full h-full object-cover"></video>
+<canvas id="scanCanvas" class="hidden"></canvas>
+<!-- إطار المسح -->
+<div class="scan-frame" id="scanFrame">
+<div class="scan-corner tl"></div>
+<div class="scan-corner tr"></div>
+<div class="scan-corner bl"></div>
+<div class="scan-corner br"></div>
+<div class="scan-line"></div>
+</div>
+<!-- عداد المسح -->
+<div class="absolute top-4 right-4 bg-bg/80 backdrop-blur-sm rounded-xl px-4 py-2 border border-border">
+<span class="text-accent font-black text-xl" id="scanCount">0</span>
+<span class="text-muted text-sm"> / </span>
+<span class="text-txt font-bold" id="scanTotal">0</span>
+</div>
+<!-- زر الإغلاق -->
+<button onclick="stopScanning();navigate('manage')" class="absolute top-4 left-4 w-10 h-10 bg-bg/80 backdrop-blur-sm rounded-full flex items-center justify-center text-muted hover:text-txt transition-colors border border-border">
+<i class="fa-solid fa-xmark text-lg"></i>
+</button>
+<!-- السؤال الحالي -->
+<div class="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-bg via-bg/90 to-transparent p-4 pt-12">
+<p class="text-txt font-bold text-sm leading-relaxed" id="scanQuestionText">لم يتم تحديد سؤال</p>
+<div class="flex gap-2 mt-2 flex-wrap" id="scanOptionsDisplay"></div>
+</div>
+</div>
+
+<!-- لوحة المسح السفلية -->
+<div class="bg-surface border-t border-border px-4 py-4 pb-24">
+<div class="max-w-lg mx-auto">
+<!-- الميني هيستوغرام -->
+<div class="bg-bg rounded-xl p-3 mb-4 border border-border">
+<div class="flex items-center justify-between mb-2">
+<span class="text-muted text-xs font-bold">توزيع الإجابات</span>
+<span class="text-xs text-accent font-bold" id="scanPercent">0%</span>
+</div>
+<canvas id="miniChart" height="80"></canvas>
+</div>
+<!-- قائمة الطلاب الممسوحين -->
+<div class="max-h-40 overflow-y-auto space-y-1" id="scannedList"></div>
+<!-- زر عرض النتائج -->
+<button onclick="navigate('results')" class="w-full bg-accent hover:bg-orange-600 text-white py-3 rounded-xl font-bold transition-all mt-3">
+<i class="fa-solid fa-chart-column ml-2"></i>عرض النتائج التفصيلية
+</button>
+</div>
+</div>
+</section>
+
+<!-- ====== النتائج ====== -->
+<section id="view-results" class="view px-4 pt-6 pb-24">
+<div class="max-w-2xl mx-auto">
+<h2 class="text-2xl font-black mb-1">لوحة النتائج</h2>
+<p class="text-muted mb-6" id="resultsSubtitle">أجب على سؤال لمشاهدة النتائج</p>
+
+<!-- الإحصائيات -->
+<div class="grid grid-cols-4 gap-3 mb-6" id="statsGrid">
+<div class="bg-surface border border-border rounded-xl p-3 text-center">
+<div class="text-2xl font-black text-txt" id="statTotal">0</div>
+<div class="text-xs text-muted">الكل</div>
+</div>
+<div class="bg-surface border border-border rounded-xl p-3 text-center">
+<div class="text-2xl font-black text-teal" id="statScanned">0</div>
+<div class="text-xs text-muted">تم المسح</div>
+</div>
+<div class="bg-surface border border-border rounded-xl p-3 text-center">
+<div class="text-2xl font-black text-accent" id="statCorrect">0</div>
+<div class="text-xs text-muted">صحيح</div>
+</div>
+<div class="bg-surface border border-border rounded-xl p-3 text-center">
+<div class="text-2xl font-black text-gold" id="statAvgTime">-</div>
+<div class="text-xs text-muted">متوسط الوقت</div>
+</div>
+</div>
+
+<!-- الهيستوغرام -->
+<div class="bg-surface border border-border rounded-2xl p-5 mb-6">
+<h3 class="font-bold mb-4"><i class="fa-solid fa-chart-bar text-accent ml-2"></i>توزيع الإجابات</h3>
+<canvas id="mainChart" height="200"></canvas>
+</div>
+
+<!-- حالة الطلاب -->
+<div class="bg-surface border border-border rounded-2xl p-5 mb-6">
+<h3 class="font-bold mb-4"><i class="fa-solid fa-list-check text-teal ml-2"></i>حالة كل طالب</h3>
+<div id="studentStatusList" class="space-y-2 max-h-72 overflow-y-auto"></div>
+</div>
+
+<!-- ترتيب الطلاب -->
+<div class="bg-surface border border-border rounded-2xl p-5 mb-6">
+<h3 class="font-bold mb-4"><i class="fa-solid fa-ranking-star text-gold ml-2"></i>لوحة المتصدرين</h3>
+<div id="leaderboard" class="space-y-2"></div>
+</div>
+
+<!-- أزرار -->
+<div class="flex gap-3">
+<button onclick="showQuestionModal()" class="flex-1 bg-accent hover:bg-orange-600 text-white py-3 rounded-xl font-bold transition-all">
+<i class="fa-solid fa-rotate ml-2"></i>سؤال جديد
+</button>
+<button onclick="clearAnswers()" class="bg-surface border border-border text-muted hover:text-txt py-3 px-5 rounded-xl font-bold transition-all">
+<i class="fa-solid fa-eraser ml-2"></i>مسح الإجابات
+</button>
+</div>
+</div>
+</section>
+
+<!-- ====== مودال السؤال ====== -->
+<div id="questionModal" class="fixed inset-0 z-[60] hidden">
+<div class="modal-overlay absolute inset-0 bg-black/60" onclick="closeQuestionModal()"></div>
+<div class="modal-content absolute bottom-0 left-0 right-0 bg-surface border-t border-border rounded-t-3xl p-6 max-w-lg mx-auto max-h-[90vh] overflow-y-auto">
+<div class="w-12 h-1 bg-border rounded-full mx-auto mb-6"></div>
+<h3 class="text-xl font-black mb-5">إعداد السؤال</h3>
+<div class="space-y-3">
+<div>
+<label class="text-muted text-sm font-bold mb-1 block">نص السؤال (اختياري)</label>
+<input id="qText" type="text" placeholder="مثال: عاصمة المملكة العربية السعودية هي..." class="w-full bg-bg border border-border rounded-xl px-4 py-3 text-txt placeholder-muted focus:outline-none focus:border-accent transition-colors">
+</div>
+<div class="grid grid-cols-2 gap-3">
+<div>
+<label class="text-sm font-bold mb-1 block" style="color:#FF6B2C">الخيار A</label>
+<input id="qOptA" type="text" placeholder="الخيار أ" class="w-full bg-bg border border-border rounded-xl px-4 py-3 text-txt placeholder-muted focus:outline-none focus:border-accent transition-colors">
+</div>
+<div>
+<label class="text-sm font-bold mb-1 block" style="color:#00D4AA">الخيار B</label>
+<input id="qOptB" type="text" placeholder="الخيار ب" class="w-full bg-bg border border-border rounded-xl px-4 py-3 text-txt placeholder-muted focus:outline-none focus:border-accent transition-colors">
+</div>
+<div>
+<label class="text-sm font-bold mb-1 block" style="color:#FFB800">الخيار C</label>
+<input id="qOptC" type="text" placeholder="الخيار ج" class="w-full bg-bg border border-border rounded-xl px-4 py-3 text-txt placeholder-muted focus:outline-none focus:border-accent transition-colors">
+</div>
+<div>
+<label class="text-sm font-bold mb-1 block" style="color:#FF4081">الخيار D</label>
+<input id="qOptD" type="text" placeholder="الخيار د" class="w-full bg-bg border border-border rounded-xl px-4 py-3 text-txt placeholder-muted focus:outline-none focus:border-accent transition-colors">
+</div>
+</div>
+<div>
+<label class="text-muted text-sm font-bold mb-2 block">الإجابة الصحيحة (اختياري)</label>
+<div class="flex gap-2">
+<button class="correct-btn flex-1 py-2 rounded-xl border border-border text-sm font-bold transition-all hover:border-accent" data-answer="A" onclick="selectCorrect('A')">A</button>
+<button class="correct-btn flex-1 py-2 rounded-xl border border-border text-sm font-bold transition-all hover:border-teal" data-answer="B" onclick="selectCorrect('B')">B</button>
+<button class="correct-btn flex-1 py-2 rounded-xl border border-border text-sm font-bold transition-all hover:border-gold" data-answer="C" onclick="selectCorrect('C')">C</button>
+<button class="correct-btn flex-1 py-2 rounded-xl border border-border text-sm font-bold transition-all hover:border-rose" data-answer="D" onclick="selectCorrect('D')">D</button>
+</div>
+</div>
+</div>
+<button onclick="startScanning()" class="w-full bg-accent hover:bg-orange-600 text-white py-4 rounded-xl font-bold text-lg mt-6 transition-all glow-accent">
+<i class="fa-solid fa-play ml-2"></i>بدء المسح
+</button>
+<button onclick="closeQuestionModal()" class="w-full text-muted py-3 mt-2 font-bold">إلغاء</button>
+</div>
+</div>
+
+<!-- ====== حاوية الإشعارات ====== -->
+<div id="toastContainer" class="fixed top-4 left-4 z-[70] space-y-2 pointer-events-none"></div>
+
+<script>
+// ===== الحالة العامة =====
+const STORAGE_KEY = 'radar_assessment_v2';
+const ANSWER_LABELS = ['A','B','C','D'];
+const ANSWER_COLORS = {A:'#FF6B2C',B:'#00D4AA',C:'#FFB800',D:'#FF4081'};
+const QR_PREFIX = 'RADAR:';
+
+let students = [];
+let currentQuestion = null;
+let answers = {};        // studentId -> {answer, timestamp}
+let scanStartTime = 0;
+let selectedCorrect = null;
+let videoStream = null;
+let scanning = false;
+let animFrameId = null;
+let mainChart = null;
+let miniChartInstance = null;
+let lastScanTime = {};   // studentId -> timestamp (لمنع التكرار السريع)
+let audioCtx = null;
+
+// ===== التهيئة =====
+function init() {
+    loadState();
+    renderStudentList();
+}
+
+// ===== التخزين المحلي =====
+function saveState() {
+    try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({ students }));
+    } catch(e) { console.warn('خطأ في الحفظ', e); }
+}
+function loadState() {
+    try {
+        const d = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+        students = d.students || [];
+    } catch(e) { students = []; }
+}
+
+// ===== التنقل =====
+function navigate(view) {
+    // إيقاف الكاميرا عند مغادرة المسح
+    if (view !== 'scan' && scanning) stopScanning();
+
+    document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+    document.getElementById('view-' + view).classList.add('active');
+
+    document.querySelectorAll('.nav-btn').forEach(b => {
+        b.classList.remove('active');
+        b.classList.add('text-muted');
+    });
+    const btn = document.querySelector(`[data-view="${view}"]`);
+    if (btn) { btn.classList.add('active'); btn.classList.remove('text-muted'); }
+
+    if (view === 'manage') renderStudentList();
+    if (view === 'cards') generateCardsView();
+    if (view === 'results') renderResults();
+    if (view === 'scan') initScanView();
+
+    window.scrollTo(0, 0);
+}
+
+// ===== إدارة الطلاب =====
+function addSingleStudent() {
+    const input = document.getElementById('studentNameInput');
+    const name = input.value.trim();
+    if (!name) return;
+    if (students.some(s => s.name === name)) { showToast('هذا الاسم موجود مسبقاً', 'warn'); return; }
+    students.push({ id: students.length + 1, name, qrData: QR_PREFIX + (students.length + 1) });
+    input.value = '';
+    saveState();
+    renderStudentList();
+    showToast('تمت إضافة ' + name, 'success');
+}
+
+function removeStudent(id) {
+    const s = students.find(s => s.id === id);
+    students = students.filter(s => s.id !== id);
+    // إعادة ترقيم
+    students.forEach((s, i) => { s.id = i + 1; s.qrData = QR_PREFIX + (i + 1); });
+    saveState();
+    renderStudentList();
+    if (s) showToast('تم حذف ' + s.name, 'info');
+}
+
+function importStudents() {
+    const textarea = document.getElementById('bulkInput');
+    const names = textarea.value.split('\n').map(n => n.trim()).filter(n => n.length > 0);
+    if (names.length === 0) return;
+    let added = 0;
+    names.forEach(name => {
+        if (!students.some(s => s.name === name)) {
+            students.push({ id: students.length + 1, name, qrData: QR_PREFIX + (students.length + 1) });
+            added++;
+        }
+    });
+    textarea.value = '';
+    saveState();
+    renderStudentList();
+    showToast('تمت إضافة ' + added + ' طالب', 'success');
+}
+
+function loadDemoData() {
+    const demoNames = [
+        'أحمد','سارة','محمد','فاطمة','عبدالله','نورة','خالد','ليلى',
+        'عمر','هند','يوسف','مريم','علي','ريم','حسن','دانا',
+        'إبراهيم','لينا','طارق','سلمى'
+    ];
+    students = [];
+    demoNames.forEach((name, i) => {
+        students.push({ id: i + 1, name, qrData: QR_PREFIX + (i + 1) });
+    });
+    saveState();
+    renderStudentList();
+    showToast('تم تحميل 20 طالب تجريبي', 'success');
+}
+
+function toggleBulkImport() {
+    const area = document.getElementById('bulkArea');
+    const arrow = document.getElementById('bulkArrow');
+    area.classList.toggle('hidden');
+    arrow.style.transform = area.classList.contains('hidden') ? '' : 'rotate(180deg)';
+}
+
+function renderStudentList() {
+    const container = document.getElementById('studentList');
+    const actions = document.getElementById('manageActions');
+
+    if (students.length === 0) {
+        container.innerHTML = `
+            <div class="text-center py-12 text-muted">
+                <i class="fa-solid fa-user-plus text-4xl mb-3 block opacity-30"></i>
+                <p>لم يتم إضافة أي طالب بعد</p>
+            </div>`;
+        actions.style.display = 'none';
+        return;
+    }
+
+    actions.style.display = 'flex';
+    container.innerHTML = students.map(s => `
+        <div class="flex items-center gap-3 bg-surface border border-border rounded-xl px-4 py-3 group hover:border-accent/30 transition-colors">
+            <div class="w-8 h-8 rounded-lg bg-accent/10 text-accent flex items-center justify-center font-black text-sm">${s.id}</div>
+            <span class="flex-1 font-bold">${s.name}</span>
+            <button onclick="removeStudent(${s.id})" class="text-muted hover:text-rose transition-colors opacity-0 group-hover:opacity-100">
+                <i class="fa-solid fa-trash-can text-sm"></i>
+            </button>
+        </div>
+    `).join('');
+}
+
+// ===== توليد البطاقات =====
+function generateCardsView() {
+    const grid = document.getElementById('cardsGrid');
+    if (students.length === 0) {
+        grid.innerHTML = '<p class="text-muted text-center col-span-full py-8">لا يوجد طلاب لتوليد بطاقات</p>';
+        return;
+    }
+    grid.innerHTML = students.map(s => `
+        <div class="student-card border-2 border-gray-200" id="card-${s.id}">
+            <div class="card-label label-a"><i class="fa-solid fa-caret-up text-xs"></i> A</div>
+            <div class="card-label label-b">B <i class="fa-solid fa-caret-left text-xs"></i></div>
+            <canvas id="qr-${s.id}" width="160" height="160" style="width:55%;height:55%;image-rendering:pixelated"></canvas>
+            <div class="card-label label-d"><i class="fa-solid fa-caret-right text-xs"></i> D</div>
+            <div class="card-label label-c"><i class="fa-solid fa-caret-down text-xs"></i> C</div>
+            <div style="position:absolute;bottom:2px;left:50%;transform:translateX(-50%);font-size:9px;color:#999;font-weight:700">#${s.id} ${s.name}</div>
+        </div>
+    `).join('');
+
+    // رسم أكواد QR
+    students.forEach(s => {
+        const canvas = document.getElementById('qr-' + s.id);
+        if (canvas) renderQRToCanvas(canvas, s.qrData);
+    });
+}
+
+function renderQRToCanvas(canvas, data) {
+    try {
+        const qr = qrcode(0, 'Q');
+        qr.addData(data);
+        qr.make();
+        const count = qr.getModuleCount();
+        const ctx = canvas.getContext('2d');
+        const size = canvas.width;
+        const modSize = size / count;
+
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fillRect(0, 0, size, size);
+
+        ctx.fillStyle = '#1a1a2e';
+        for (let r = 0; r < count; r++) {
+            for (let c = 0; c < count; c++) {
+                if (qr.isDark(r, c)) {
+                    ctx.fillRect(c * modSize, r * modSize, modSize + 0.5, modSize + 0.5);
+                }
+            }
+        }
+    } catch(e) { console.warn('خطأ في توليد QR', e); }
+}
+
+function printCards() {
+    const printArea = document.getElementById('print-area');
+    printArea.innerHTML = students.map(s => {
+        // إنشاء QR كـ data URL
+        const tempCanvas = document.createElement('canvas');
+        tempCanvas.width = 200;
+        tempCanvas.height = 200;
+        renderQRToCanvas(tempCanvas, s.qrData);
+        const imgSrc = tempCanvas.toDataURL();
+        return `
+            <div class="print-card">
+                <div style="font-size:18px;font-weight:900;color:#D4520A;margin-bottom:4px">▲ A</div>
+                <div style="display:flex;align-items:center;gap:8px;justify-content:center">
+                    <div style="font-size:16px;font-weight:900;color:#00A888;writing-mode:vertical-rl">B ▲</div>
+                    <img src="${imgSrc}" style="width:140px;height:140px;image-rendering:pixelated">
+                    <div style="font-size:16px;font-weight:900;color:#D4336A;writing-mode:vertical-rl">▲ D</div>
+                </div>
+                <div style="font-size:18px;font-weight:900;color:#C99200;margin-top:4px">▼ C</div>
+                <div style="font-size:11px;color:#666;margin-top:6px;font-weight:700">#${s.id} — ${s.name}</div>
+            </div>`;
+    }).join('');
+    window.print();
+}
+
+// ===== المودال =====
+function showQuestionModal() {
+    if (students.length === 0) { showToast('أضف طلاب أولاً', 'warn'); navigate('manage'); return; }
+    document.getElementById('questionModal').classList.remove('hidden');
+    // الحفاظ على البيانات السابقة إن وُجدت
+    if (currentQuestion) {
+        document.getElementById('qText').value = currentQuestion.text || '';
+        document.getElementById('qOptA').value = currentQuestion.options?.A || '';
+        document.getElementById('qOptB').value = currentQuestion.options?.B || '';
+        document.getElementById('qOptC').value = currentQuestion.options?.C || '';
+        document.getElementById('qOptD').value = currentQuestion.options?.D || '';
+        selectedCorrect = currentQuestion.correct;
+        highlightCorrectBtn();
+    }
+}
+function closeQuestionModal() {
+    document.getElementById('questionModal').classList.add('hidden');
+}
+function selectCorrect(ans) {
+    selectedCorrect = selectedCorrect === ans ? null : ans;
+    highlightCorrectBtn();
+}
+function highlightCorrectBtn() {
+    document.querySelectorAll('.correct-btn').forEach(b => {
+        const a = b.dataset.answer;
+        b.style.background = '';
+        b.style.color = '';
+        b.style.borderColor = '';
+        if (a === selectedCorrect) {
+            b.style.background = ANSWER_COLORS[a] + '22';
+            b.style.color = ANSWER_COLORS[a];
+            b.style.borderColor = ANSWER_COLORS[a];
+        }
+    });
+}
+
+// ===== المسح بالكاميرا =====
+function initScanView() {
+    if (!currentQuestion) { showQuestionModal(); return; }
+    updateScanUI();
+    startCamera();
+}
+
+async function startCamera() {
+    if (scanning) return;
+    try {
+        videoStream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 } }
+        });
+        const video = document.getElementById('cameraVideo');
+        video.srcObject = videoStream;
+        await video.play();
+        scanning = true;
+        scanStartTime = Date.now();
+        processFrame();
+    } catch(e) {
+        console.error('خطأ في الكاميرا:', e);
+        showToast('تعذر الوصول إلى الكاميرا. تأكد من إعطاء الإذن.', 'error');
+    }
+}
+
+function stopScanning() {
+    scanning = false;
+    if (animFrameId) cancelAnimationFrame(animFrameId);
+    if (videoStream) {
+        videoStream.getTracks().forEach(t => t.stop());
+        videoStream = null;
+    }
+    document.getElementById('cameraVideo').srcObject = null;
+}
+
+function processFrame() {
+    if (!scanning) return;
+    const video = document.getElementById('cameraVideo');
+    const canvas = document.getElementById('scanCanvas');
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+
+    if (video.readyState === video.HAVE_ENOUGH_DATA) {
+        // حجم صغير للمعالجة السريعة
+        const w = 320, h = 240;
+        canvas.width = w;
+        canvas.height = h;
+        ctx.drawImage(video, 0, 0, w, h);
+        const imageData = ctx.getImageData(0, 0, w, h);
+
+        const code = jsQR(imageData.data, w, h, { inversionAttempts: 'dontInvert' });
+        if (code && code.data && code.data.startsWith(QR_PREFIX)) {
+            const studentId = parseInt(code.data.replace(QR_PREFIX, ''));
+            const answer = detectAnswer(code.location);
+            if (answer && studentId) {
+                handleScan(studentId, answer);
+            }
+        }
+    }
+    animFrameId = requestAnimationFrame(processFrame);
+}
+
+function detectAnswer(location) {
+    // حساب زاوية دوران الكود بناءً على موقع الزاوية العلوية اليسرى
+    const tl = location.topLeftCorner;
+    const tr = location.topRightCorner;
+    const bl = location.bottomLeftCorner;
+    const br = location.bottomRightCorner;
+
+    const centerX = (tl.x + tr.x + bl.x + br.x) / 4;
+    const centerY = (tl.y + tr.y + bl.y + br.y) / 4;
+
+    const dx = tl.x - centerX;
+    const dy = tl.y - centerY;
+
+    // الزاوية من المحور العمودي (لأعلى)، مع اتجاه عقارب الساعة موجب
+    const angle = Math.atan2(dx, -dy);
+    let degrees = ((angle * 180 / Math.PI) + 360) % 360;
+
+    // التقريب لأقرب 90 درجة
+    const options = [0, 90, 180, 270];
+    let closest = 0, minDist = 999;
+    for (const opt of options) {
+        let dist = Math.abs(degrees - opt);
+        dist = Math.min(dist, 360 - dist);
+        if (dist < minDist) { minDist = dist; closest = opt; }
+    }
+
+    // رفض إذا كانت الزاوية مائلة أكثر من 40 درجة
+    if (minDist > 40) return null;
+
+    return ANSWER_LABELS[closest / 90];
+}
+
+function handleScan(studentId, answer) {
+    const now = Date.now();
+    // منع المسح المتكرر لنفس الطالب خلال ثانيتين
+    if (lastScanTime[studentId] && now - lastScanTime[studentId] < 2000) return;
+
+    const student = students.find(s => s.id === studentId);
+    if (!student) return;
+
+    const isUpdate = !!answers[studentId];
+    answers[studentId] = { answer, timestamp: now };
+    lastScanTime[studentId] = now;
+
+    // تأثيرات الاستجابة
+    vibrate(isUpdate ? [50] : [100, 50, 100]);
+    playSound(isUpdate ? 'update' : 'success');
+
+    // وميض إطار المسح
+    const frame = document.getElementById('scanFrame');
+    frame.classList.remove('scan-flash');
+    void frame.offsetWidth;
+    frame.classList.add('scan-flash');
+
+    // إشعار
+    const label = ANSWER_COLORS[answer];
+    showToast(
+        `<span style="color:${label};font-weight:900">${answer}</span> — ${student.name}` +
+        (isUpdate ? ' <span class="text-muted">(تم التعديل)</span>' : ''),
+        isUpdate ? 'info' : 'success'
+    );
+
+    updateScanUI();
+
+    // التحقق من اكتمال المسح
+    const scannedCount = Object.keys(answers).length;
+    if (scannedCount === students.length) {
+        setTimeout(() => {
+            playSound('complete');
+            launchConfetti();
+            showToast('تم مسح جميع الطلاب!', 'success');
+        }, 300);
+    }
+}
+
+function updateScanUI() {
+    const total = students.length;
+    const scanned = Object.keys(answers).length;
+    document.getElementById('scanCount').textContent = scanned;
+    document.getElementById('scanTotal').textContent = total;
+
+    // نص السؤال
+    const qText = document.getElementById('scanQuestionText');
+    if (currentQuestion?.text) {
+        qText.textContent = currentQuestion.text;
+    } else {
+        qText.textContent = 'اسأل سؤالاً واطلب من الطلاب رفع بطاقاتهم';
+    }
+
+    // عرض الخيارات
+    const optDiv = document.getElementById('scanOptionsDisplay');
+    if (currentQuestion?.options) {
+        optDiv.innerHTML = ANSWER_LABELS.map(l => {
+            const count = Object.values(answers).filter(a => a.answer === l).length;
+            const isCorrect = l === currentQuestion.correct;
+            return `<span class="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold" style="background:${ANSWER_COLORS[l]}22;color:${ANSWER_COLORS[l]}">
+                ${l}: ${count} ${isCorrect ? '<i class="fa-solid fa-check"></i>' : ''}
+            </span>`;
+        }).join('');
+    } else {
+        optDiv.innerHTML = ANSWER_LABELS.map(l => {
+            const count = Object.values(answers).filter(a => a.answer === l).length;
+            return `<span class="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold" style="background:${ANSWER_COLORS[l]}22;color:${ANSWER_COLORS[l]}">${l}: ${count}</span>`;
+        }).join('');
+    }
+
+    // النسبة المئوية
+    const pct = total > 0 ? Math.round((scanned / total) * 100) : 0;
+    document.getElementById('scanPercent').textContent = pct + '%';
+
+    // تحديث الميني هيستوغرام
+    updateMiniChart();
+
+    // قائمة الممسوحين
+    const list = document.getElementById('scannedList');
+    const scannedStudents = students.filter(s => answers[s.id]);
+    const unscanned = students.filter(s => !answers[s.id]);
+    list.innerHTML = scannedStudents.map(s => {
+        const a = answers[s.id].answer;
+        const isCorrect = a === currentQuestion?.correct;
+        return `<div class="flex items-center gap-2 py-1">
+            <div class="w-2 h-2 rounded-full" style="background:${isCorrect ? '#10B981' : (currentQuestion?.correct ? '#EF4444' : ANSWER_COLORS[a])}"></div>
+            <span class="text-sm flex-1">${s.name}</span>
+            <span class="text-xs font-black px-2 py-0.5 rounded" style="background:${ANSWER_COLORS[a]}22;color:${ANSWER_COLORS[a]}">${a}</span>
+        </div>`;
+    }).join('') + (unscanned.length > 0 ? `<div class="text-muted text-xs py-1 text-center">وبقي ${unscanned.length} طالب...</div>` : '');
+}
+
+function updateMiniChart() {
+    const ctx = document.getElementById('miniChart');
+    const counts = ANSWER_LABELS.map(l => Object.values(answers).filter(a => a.answer === l).length);
+
+    if (miniChartInstance) miniChartInstance.destroy();
+    miniChartInstance = new Chart(ctx, {
+        type: 'bar',
+        data: {
+            labels: ANSWER_LABELS,
+            datasets: [{
+                data: counts,
+                backgroundColor: ANSWER_LABELS.map(l => ANSWER_COLORS[l] + '88'),
+                borderColor: ANSWER_LABELS.map(l => ANSWER_COLORS[l]),
+                borderWidth: 2,
+                borderRadius: 6,
+                barPercentage: 0.7,
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false }, tooltip: { enabled: false } },
+            scales: {
+                x: { grid: { display: false }, ticks: { color: '#64748B', font: { weight: 'bold', family: 'Tajawal' } } },
+                y: { display: false, beginAtZero: true }
+            },
+            animation: { duration: 300 }
+        }
+    });
+}
+
+function startScanning() {
+    const text = document.getElementById('qText').value.trim();
+    const optA = document.getElementById('qOptA').value.trim();
+    const optB = document.getElementById('qOptB').value.trim();
+    const optC = document.getElementById('qOptC').value.trim();
+    const optD = document.getElementById('qOptD').value.trim();
+
+    currentQuestion = {
+        text,
+        options: { A: optA, B: optB, C: optC, D: optD },
+        correct: selectedCorrect
+    };
+
+    // مسح إجابات السؤال السابق
+    answers = {};
+    lastScanTime = {};
+
+    closeQuestionModal();
+    navigate('scan');
+}
+
+// ===== النتائج =====
+function renderResults() {
+    const total = students.length;
+    const scanned = Object.keys(answers).length;
+    const correctAns = currentQuestion?.correct;
+
+    document.getElementById('statTotal').textContent = total;
+    document.getElementById('statScanned').textContent = scanned;
+
+    if (correctAns) {
+        const correctCount = Object.values(answers).filter(a => a.answer === correctAns).length;
+        document.getElementById('statCorrect').textContent = correctCount;
+    } else {
+        document.getElementById('statCorrect').textContent = '-';
+    }
+
+    // متوسط الوقت
+    if (scanned > 0 && scanStartTime > 0) {
+        const times = Object.values(answers).map(a => a.timestamp - scanStartTime).sort((a,b) => a-b);
+        // متوسط وقت الاستجابة (الفرق بين أول مسح وآخر مسح)
+        const avgMs = times.length > 1 ? (times[times.length-1] - times[0]) / (times.length - 1) : 0;
+        document.getElementById('statAvgTime').textContent = (avgMs / 1000).toFixed(1) + 's';
+    } else {
+        document.getElementById('statAvgTime').textContent = '-';
+    }
+
+    document.getElementById('resultsSubtitle').textContent =
+        currentQuestion?.text || (scanned > 0 ? `تم مسح ${scanned} من ${total} طالب` : 'أجب على سؤال لمشاهدة النتائج');
+
+    renderMainChart();
+    renderStudentStatus();
+    renderLeaderboard();
+}
+
+function renderMainChart() {
+    const ctx = document.getElementById('mainChart');
+    const counts = ANSWER_LABELS.map(l => Object.values(answers).filter(a => a.answer === l).length);
+    const correctAns = currentQuestion?.correct;
+
+    const bgColors = ANSWER_LABELS.map(l => {
+        if (l === correctAns) return ANSWER_COLORS[l] + 'CC';
+        return ANSWER_COLORS[l] + '55';
+    });
+    const borderColors = ANSWER_LABELS.map(l => {
+        if (l === correctAns) return ANSWER_COLORS[l];
+        return ANSWER_COLORS[l] + '88';
+    });
+
+    if (mainChart) mainChart.destroy();
+    mainChart = new Chart(ctx, {
+        type: 'bar',
+        data: {
+            labels: ANSWER_LABELS.map(l => {
+                let label = l;
+                if (currentQuestion?.options?.[l]) label += ': ' + currentQuestion.options[l];
+                if (l === correctAns) label += ' ✓';
+                return label;
+            }),
+            datasets: [{
+                label: 'عدد الطلاب',
+                data: counts,
+                backgroundColor: bgColors,
+                borderColor: borderColors,
+                borderWidth: 2,
+                borderRadius: 8,
+                barPercentage: 0.65,
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: { display: false },
+                tooltip: {
+                    backgroundColor: '#15202E',
+                    titleFont: { family: 'Tajawal', weight: 'bold' },
+                    bodyFont: { family: 'Tajawal' },
+                    borderColor: '#1E3048',
+                    borderWidth: 1,
+                    callbacks: {
+                        label: ctx => ctx.parsed.y + ' طالب'
+                    }
+                }
+            },
+            scales: {
+                x: {
+                    grid: { display: false },
+                    ticks: { color: '#E2E8F0', font: { weight: 'bold', size: 12, family: 'Tajawal' } }
+                },
+                y: {
+                    beginAtZero: true,
+                    grid: { color: '#1E304844' },
+                    ticks: {
+                        color: '#64748B',
+                        font: { family: 'Tajawal' },
+                        stepSize: 1,
+                        precision: 0
+                    }
+                }
+            },
+            animation: { duration: 800, easing: 'easeOutQuart' }
+        }
+    });
+}
+
+function renderStudentStatus() {
+    const container = document.getElementById('studentStatusList');
+    const correctAns = currentQuestion?.correct;
+
+    if (students.length === 0) {
+        container.innerHTML = '<p class="text-muted text-center py-6">لا يوجد طلاب</p>';
+        return;
+    }
+
+    container.innerHTML = students.map(s => {
+        const a = answers[s.id];
+        if (!a) {
+            return `<div class="flex items-center gap-3 py-2 px-3 rounded-lg bg-bg/50 opacity-50">
+                <div class="w-7 h-7 rounded-lg bg-border flex items-center justify-center text-xs font-bold text-muted">${s.id}</div>
+                <span class="flex-1 text-sm">${s.name}</span>
+                <span class="text-xs text-muted">لم يُمسح</span>
+            </div>`;
+        }
+        const isCorrect = a.answer === correctAns;
+        const hasCorrect = !!correctAns;
+        const statusColor = hasCorrect ? (isCorrect ? '#10B981' : '#EF4444') : ANSWER_COLORS[a.answer];
+        const statusIcon = hasCorrect ? (isCorrect ? 'fa-check' : 'fa-xmark') : 'fa-circle';
+        return `<div class="flex items-center gap-3 py-2 px-3 rounded-lg bg-bg/30 hover:bg-bg/60 transition-colors">
+            <div class="w-7 h-7 rounded-lg flex items-center justify-center text-xs font-bold" style="background:${statusColor}22;color:${statusColor}">
+                <i class="fa-solid ${statusIcon} text-xs"></i>
+            </div>
+            <span class="flex-1 text-sm font-bold">${s.name}</span>
+            <span class="text-xs font-black px-2 py-0.5 rounded" style="background:${ANSWER_COLORS[a.answer]}22;color:${ANSWER_COLORS[a.answer]}">${a.answer}</span>
+        </div>`;
+    }).join('');
+}
+
+function renderLeaderboard() {
+    const container = document.getElementById('leaderboard');
+    const correctAns = currentQuestion?.correct;
+    const scannedStudents = students.filter(s => answers[s.id]);
+
+    if (scannedStudents.length === 0) {
+        container.innerHTML = '<p class="text-muted text-center py-6">لم يتم مسح أي إجابات</p>';
+        return;
+    }
+
+    // ترتيب: الصحيح أولاً، ثم حسب السرعة
+    const sorted = [...scannedStudents].sort((a, b) => {
+        const aCorrect = answers[a.id].answer === correctAns;
+        const bCorrect = answers[b.id].answer === correctAns;
+        if (correctAns) {
+            if (aCorrect !== bCorrect) return bCorrect - aCorrect;
+        }
+        return answers[a.id].timestamp - answers[b.id].timestamp;
+    });
+
+    container.innerHTML = sorted.map((s, i) => {
+        const a = answers[s.id];
+        const isCorrect = a.answer === correctAns;
+        const timeSec = ((a.timestamp - scanStartTime) / 1000).toFixed(1);
+        const rankColors = ['#FFB800', '#C0C0C0', '#CD7F32'];
+        const rankColor = i < 3 ? rankColors[i] : '#64748B';
+        const rankIcon = i < 3 ? 'fa-trophy' : 'fa-minus';
+
+        return `<div class="flex items-center gap-3 py-2 px-3 rounded-lg ${i < 3 ? 'bg-bg/50' : ''}">
+            <div class="w-8 h-8 rounded-lg flex items-center justify-center text-sm font-black" style="color:${rankColor}">
+                <i class="fa-solid ${rankIcon}"></i>
+            </div>
+            <div class="flex-1">
+                <span class="text-sm font-bold">${s.name}</span>
+                <span class="text-xs text-muted mr-2">${timeSec}ث</span>
+            </div>
+            <span class="text-xs font-black px-2 py-0.5 rounded" style="background:${ANSWER_COLORS[a.answer]}22;color:${ANSWER_COLORS[a.answer]}">${a.answer}</span>
+            ${correctAns ? `<i class="fa-solid ${isCorrect ? 'fa-circle-check text-emerald-400' : 'fa-circle-xmark text-red-400'} text-sm"></i>` : ''}
+        </div>`;
+    }).join('');
+}
+
+function clearAnswers() {
+    answers = {};
+    lastScanTime = {};
+    currentQuestion = null;
+    selectedCorrect = null;
+    scanStartTime = 0;
+    renderResults();
+    showToast('تم مسح الإجابات', 'info');
+}
+
+// ===== المؤثرات =====
+function vibrate(pattern) {
+    if (navigator.vibrate) navigator.vibrate(pattern);
+}
+
+function playSound(type) {
+    try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+
+        if (type === 'success') {
+            osc.frequency.value = 880;
+            gain.gain.setValueAtTime(0.08, audioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.15);
+            osc.start(); osc.stop(audioCtx.currentTime + 0.15);
+        } else if (type === 'update') {
+            osc.frequency.value = 660;
+            gain.gain.setValueAtTime(0.05, audioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.1);
+            osc.start(); osc.stop(audioCtx.currentTime + 0.1);
+        } else if (type === 'complete') {
+            // نغمة نجاح مركبة
+            [523, 659, 784].forEach((freq, i) => {
+                const o = audioCtx.createOscillator();
+                const g = audioCtx.createGain();
+                o.connect(g); g.connect(audioCtx.destination);
+                o.frequency.value = freq;
+                g.gain.setValueAtTime(0.06, audioCtx.currentTime + i * 0.12);
+                g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + i * 0.12 + 0.2);
+                o.start(audioCtx.currentTime + i * 0.12);
+                o.stop(audioCtx.currentTime + i * 0.12 + 0.2);
+            });
+            return;
+        }
+    } catch(e) {}
+}
+
+function launchConfetti() {
+    try {
+        confetti({ particleCount: 120, spread: 80, origin: { y: 0.6 }, colors: ['#FF6B2C','#00D4AA','#FFB800','#FF4081'] });
+        setTimeout(() => confetti({ particleCount: 60, spread: 100, origin: { x: 0.2, y: 0.5 } }), 300);
+        setTimeout(() => confetti({ particleCount: 60, spread: 100, origin: { x: 0.8, y: 0.5 } }), 500);
+    } catch(e) {}
+}
+
+function showToast(html, type = 'info') {
+    const container = document.getElementById('toastContainer');
+    const colors = {
+        success: 'border-emerald-500/50 bg-emerald-500/10',
+        error: 'border-red-500/50 bg-red-500/10',
+        warn: 'border-amber-500/50 bg-amber-500/10',
+        info: 'border-sky-500/50 bg-sky-500/10'
+    };
+    const icons = {
+        success: 'fa-circle-check text-emerald-400',
+        error: 'fa-circle-xmark text-red-400',
+        warn: 'fa-triangle-exclamation text-amber-400',
+        info: 'fa-circle-info text-sky-400'
+    };
+    const el = document.createElement('div');
+    el.className = `toast pointer-events-auto flex items-center gap-3 px-4 py-3 rounded-xl border ${colors[type] || colors.info} backdrop-blur-md max-w-xs`;
+    el.innerHTML = `<i class="fa-solid ${icons[type] || icons.info}"></i><span class="text-sm font-bold">${html}</span>`;
+    container.appendChild(el);
+
+    setTimeout(() => {
+        el.classList.add('out');
+        setTimeout(() => el.remove(), 300);
+    }, 2500);
+}
+
+// ===== التشغيل =====
+init();
+</script>
+</body>
+</html>
